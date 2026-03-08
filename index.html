@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🤖 Agent Control Center - OpenClaw</title>
+    <style>
+        :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #c9d1d9; --muted: #8b949e; --accent: #58a6ff; --green: #3fb950; --yellow: #d29922; --red: #f85149; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+        .logo { display: flex; align-items: center; gap: 12px; }
+        .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, #58a6ff, #a371f7); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+        h1 { font-size: 22px; }
+        .header-actions button { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; font-size: 13px; }
+        .header-actions button:hover { border-color: var(--accent); }
+        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+        .stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+        .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+        .stat-value { font-size: 24px; font-weight: 600; }
+        .grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+        .card-header { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .card-title { font-size: 14px; font-weight: 600; }
+        .badge { background: var(--accent); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+        .agent-list { max-height: 400px; overflow-y: auto; }
+        .agent { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+        .agent:last-child { border-bottom: none; }
+        .agent-avatar { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+        .agent-avatar.active { background: rgba(63, 185, 80, 0.2); }
+        .agent-avatar.idle { background: rgba(210, 153, 34, 0.2); }
+        .agent-info { flex: 1; }
+        .agent-name { font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+        .status-dot { width: 6px; height: 6px; border-radius: 50%; }
+        .status-dot.active { background: var(--green); }
+        .status-dot.idle { background: var(--yellow); }
+        .agent-task { font-size: 12px; color: var(--muted); margin-top: 2px; }
+        .activity { padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: 13px; display: flex; gap: 10px; }
+        .activity:last-child { border-bottom: none; }
+        .activity-icon { width: 24px; }
+        .activity-time { color: var(--muted); font-size: 11px; }
+        .sys-row { padding: 8px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 13px; }
+        .sys-row:last-child { border-bottom: none; }
+        .sys-label { color: var(--muted); }
+        .sys-value { font-family: monospace; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo"><div class="logo-icon">🦁</div><div><h1>Agent Control Center</h1><span style="color:var(--muted);font-size:13px">OpenClaw Monitoring</span></div></div>
+            <div class="header-actions"><button onclick="refresh()">↻ Refresh</button></div>
+        </header>
+        <div class="stats">
+            <div class="stat"><div class="stat-label">🤖 Active Agents</div><div class="stat-value" style="color:var(--green)" id="stat-agents">1</div></div>
+            <div class="stat"><div class="stat-label">📝 Posts Today</div><div class="stat-value" style="color:var(--accent)" id="stat-posts">0</div></div>
+            <div class="stat"><div class="stat-label">⚡ Sessions</div><div class="stat-value" style="color:var(--yellow)" id="stat-sessions">1</div></div>
+            <div class="stat"><div class="stat-label">⏱️ Uptime</div><div class="stat-value" id="stat-uptime">0m</div></div>
+        </div>
+        <div class="grid">
+            <div class="card">
+                <div class="card-header"><span class="card-title">👥 Active Agents</span><span class="badge" id="agent-count">1</span></div>
+                <div class="agent-list" id="agent-list"></div>
+            </div>
+            <div>
+                <div class="card" style="margin-bottom:24px">
+                    <div class="card-header"><span class="card-title">📋 Activity</span></div>
+                    <div id="activity"></div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><span class="card-title">💻 System</span></div>
+                    <div class="sys-row"><span class="sys-label">Host</span><span class="sys-value" id="sys-host">-</span></div>
+                    <div class="sys-row"><span class="sys-label">OS</span><span class="sys-value" id="sys-os">-</span></div>
+                    <div class="sys-row"><span class="sys-label">Model</span><span class="sys-value" id="sys-model">-</span></div>
+                    <div class="sys-row"><span class="sys-label">Channel</span><span class="sys-value" id="sys-channel">-</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        const startTime = Date.now();
+        const agents = [
+            {name: 'Adam', status: 'active', task: 'Main session - waiting for input', emoji: '🤖'},
+            {name: 'Research', status: 'idle', task: 'Researching OpenClaw', emoji: '🔍'}
+        ];
+        const activities = [
+            {icon: '📝', text: 'Published OpenClaw post to Threads', time: '2m ago'},
+            {icon: '✅', text: 'Research agent spawned', time: '15m ago'},
+            {icon: '🤖', text: 'Adam (main) session started', time: '1h ago'}
+        ];
+        
+        function render() {
+            document.getElementById('agent-list').innerHTML = agents.map(a => `
+                <div class="agent">
+                    <div class="agent-avatar ${a.status}">${a.emoji}</div>
+                    <div class="agent-info">
+                        <div class="agent-name">${a.name} <span class="status-dot ${a.status}"></span></div>
+                        <div class="agent-task">${a.task}</div>
+                    </div>
+                </div>
+            `).join('');
+            document.getElementById('activity').innerHTML = activities.map(a => `
+                <div class="activity"><span class="activity-icon">${a.icon}</span><div>${a.text}<div class="activity-time">${a.time}</div></div></div>
+            `).join('');
+            document.getElementById('stat-agents').textContent = agents.filter(a=>a.status==='active').length;
+            document.getElementById('agent-count').textContent = agents.length;
+            document.getElementById('stat-uptime').textContent = Math.floor((Date.now()-startTime)/60000)+'m';
+            document.getElementById('sys-host').textContent = 'superadmin';
+            document.getElementById('sys-os').textContent = 'Linux';
+            document.getElementById('sys-model').textContent = 'MiniMax-M2.5';
+            document.getElementById('sys-channel').textContent = 'Telegram';
+        }
+        function refresh() { render(); }
+        render();
+        setInterval(refresh, 30000);
+    </script>
+</body>
+</html>
